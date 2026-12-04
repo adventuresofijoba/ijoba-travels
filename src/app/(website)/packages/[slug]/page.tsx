@@ -4,20 +4,22 @@ import HeroSection from "@/components/website/packages-page/details-page/hero-se
 import PackagesIncludes from "@/components/website/packages-page/details-page/packages-includes";
 import Timeline from "@/components/website/packages-page/details-page/timeline";
 import { supabase } from "@/lib/supabase";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { isUuid, SITE_URL } from "@/lib/utils";
 import React from "react";
 import { Metadata } from "next";
 
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const { id } = await params;
+  const { slug } = await params;
+  const key = isUuid(slug) ? "id" : "slug";
   const { data: pkg } = await supabase
     .from("packages")
-    .select("title, description, image_urls")
-    .eq("id", id)
+    .select("title, slug, description, image_urls")
+    .eq(key, slug)
     .single();
 
   if (!pkg) return { title: "Package Not Found" };
@@ -25,6 +27,9 @@ export async function generateMetadata({
   return {
     title: `${pkg.title} | Ijoba Travels`,
     description: pkg.description || `Book ${pkg.title} with Ijoba Travels.`,
+    alternates: {
+      canonical: `${SITE_URL}/packages/${pkg.slug}`,
+    },
     openGraph: {
       title: `${pkg.title} | Ijoba Travels`,
       description: pkg.description || `Book ${pkg.title} with Ijoba Travels.`,
@@ -36,19 +41,25 @@ export async function generateMetadata({
 export default async function Page({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 }) {
-  const { id } = await params;
+  const { slug } = await params;
+  const key = isUuid(slug) ? "id" : "slug";
 
   const { data: pkg } = await supabase
     .from("packages")
     .select("*")
-    .eq("id", id)
+    .eq(key, slug)
     .eq("is_active", true)
     .single();
 
   if (!pkg) {
     notFound();
+  }
+
+  // Old links used the database id; send them to the slug URL.
+  if (key === "id" && pkg.slug) {
+    permanentRedirect(`/packages/${pkg.slug}`);
   }
 
   return (

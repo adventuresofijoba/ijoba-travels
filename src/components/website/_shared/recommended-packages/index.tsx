@@ -72,7 +72,7 @@ const PackageCard = ({ pkg, reversed }: PackageCardProps) => {
         )}
 
         <div className="flex justify-start pt-2">
-          <Link href={`/packages/${pkg.id}`}>
+          <Link href={`/packages/${pkg.slug || pkg.id}`}>
             <Button className="">Explore Package</Button>
           </Link>
         </div>

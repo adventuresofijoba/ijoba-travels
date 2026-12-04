@@ -19,7 +19,7 @@ interface PackagesCardProps {
 
 export default function PackagesCard({ packageData }: PackagesCardProps) {
   return (
-    <Link href={`/packages/${packageData.id}`} className="flex h-full">
+    <Link href={`/packages/${packageData.slug || packageData.id}`} className="flex h-full">
       <Card
         key={packageData.id}
         className="overflow-hidden flex flex-col group hover:shadow-lg transition-shadow border-black/10 bg-[#F5E8C7] w-full"
