@@ -5,20 +5,22 @@ import RecommendedPackages from "@/components/website/_shared/recommended-packag
 import TopExperiences from "@/components/website/destinations-page/details-page/top-experiences";
 import WhyVisit from "@/components/website/destinations-page/details-page/why-visit";
 import { supabase } from "@/lib/supabase";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { isUuid, SITE_URL } from "@/lib/utils";
 import { Package } from "@/types";
 import { Metadata } from "next";
 
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
-  const { id } = await params;
+  const { slug } = await params;
+  const key = isUuid(slug) ? "id" : "slug";
   const { data: destination } = await supabase
     .from("destinations")
-    .select("name, description, image_url")
-    .eq("id", id)
+    .select("name, slug, description, image_url")
+    .eq(key, slug)
     .single();
 
   if (!destination) return { title: "Destination Not Found" };
@@ -28,6 +30,9 @@ export async function generateMetadata({
     description:
       destination.description ||
       `Explore ${destination.name} with Ijoba Travels.`,
+    alternates: {
+      canonical: `${SITE_URL}/destinations/${destination.slug}`,
+    },
     openGraph: {
       title: `${destination.name} | Ijoba Travels`,
       description:
@@ -41,18 +46,24 @@ export async function generateMetadata({
 export default async function Page({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 }) {
-  const { id } = await params;
+  const { slug } = await params;
+  const key = isUuid(slug) ? "id" : "slug";
 
   const { data: destination } = await supabase
     .from("destinations")
     .select("*")
-    .eq("id", id)
+    .eq(key, slug)
     .single();
 
   if (!destination) {
     notFound();
+  }
+
+  // Old links used the database id; send them to the slug URL.
+  if (key === "id" && destination.slug) {
+    permanentRedirect(`/destinations/${destination.slug}`);
   }
 
   let packages: Package[] = [];

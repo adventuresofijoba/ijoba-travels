@@ -41,7 +41,7 @@ export default function Card({ destination }: CardProps) {
           </div>
         </div>
 
-        <Link href={`/destinations/${destination.id}`}>
+        <Link href={`/destinations/${destination.slug || destination.id}`}>
           <Button className="w-full sm:w-max">
             View more
             <Icon icon={"ep:right"} width="16" />
