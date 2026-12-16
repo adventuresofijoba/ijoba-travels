@@ -2,7 +2,8 @@ import Footer from "@/components/website/_shared/footer";
 import Header from "@/components/website/_shared/header";
 import DetailsPage from "@/components/website/stories-and-tips-page/details-page";
 import { supabase } from "@/lib/supabase";
-import { notFound } from "next/navigation";
+import { findLive, resolveOrRedirect } from "@/lib/resolve-slug";
+import { pageMetadata, toDescription } from "@/lib/seo";
 import { Metadata } from "next";
 import RecommendedPackages from "@/components/website/_shared/recommended-packages";
 import Link from "next/link";
@@ -15,23 +16,17 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const { data: story } = await supabase
-    .from("stories")
-    .select("title, cover_image") // 👈 use your actual column names
-    .eq("slug", slug)
-    .single();
+  const story = await findLive("stories", slug);
+  if (!story) return { title: "Story not found" };
 
-  if (!story) return { title: "Story Not Found" };
-
-  return {
-    title: story.title ?? "Story & Tips",
-    description: `Read ${story.title ?? "Story & Tips"} on Ijoba Travels.`,
-    openGraph: {
-      title: `${story.title ?? "Story & Tips"} | Ijoba Travels`,
-      description: `Read ${story.title ?? "Story & Tips"} on Ijoba Travels.`,
-      images: story.cover_image ? [story.cover_image] : [],
-    },
-  };
+  return pageMetadata({
+    title: story.title,
+    description:
+      toDescription(story.content) || `Read ${story.title} on Ijoba Travels.`,
+    path: `/stories-and-tips/${story.slug}`,
+    image: story.cover_image,
+    type: "article",
+  });
 }
 
 export default async function Page({
@@ -40,16 +35,7 @@ export default async function Page({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-
-  const { data: story } = await supabase
-    .from("stories")
-    .select("*")
-    .eq("slug", slug)
-    .single();
-
-  if (!story) {
-    notFound();
-  }
+  const story = await resolveOrRedirect("stories", slug);
 
   let packages: Package[] = [];
   let recommendedIds: string[] = [];

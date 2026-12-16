@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Lato, Playfair_Display } from "next/font/google";
 import "./globals.css";
-import { cn } from "@/lib/utils";
+import { cn, SITE_URL } from "@/lib/utils";
+import { pageMetadata, SITE_NAME } from "@/lib/seo";
 import NextTopLoader from "nextjs-toploader";
 import { Toaster } from "sonner";
 import WhatsAppFAB from "@/components/website/_shared/whatsapp-fab";
@@ -18,9 +19,18 @@ const playfairDisplay = Playfair_Display({
   variable: "--font-playfair-display",
 });
 
+// Site-wide fallbacks. Every page sets its own canonical URL, so the
+// defaults carry none (otherwise the 404 page would claim to be the homepage).
+const { alternates: _alternates, ...defaults } = pageMetadata({ path: "/" });
+delete (defaults.openGraph as { url?: unknown }).url;
+
 export const metadata: Metadata = {
-  title: "Ijoba Travels",
-  description: "Curating experiences that transcend time.",
+  metadataBase: new URL(SITE_URL),
+  ...defaults,
+  title: {
+    default: `${SITE_NAME} | Curated Travel Experiences`,
+    template: `%s | ${SITE_NAME}`,
+  },
 };
 
 export default function RootLayout({
