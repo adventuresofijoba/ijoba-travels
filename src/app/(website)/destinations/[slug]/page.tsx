@@ -5,8 +5,8 @@ import RecommendedPackages from "@/components/website/_shared/recommended-packag
 import TopExperiences from "@/components/website/destinations-page/details-page/top-experiences";
 import WhyVisit from "@/components/website/destinations-page/details-page/why-visit";
 import { supabase } from "@/lib/supabase";
-import { notFound, permanentRedirect } from "next/navigation";
-import { isUuid, SITE_URL } from "@/lib/utils";
+import { findLive, resolveOrRedirect } from "@/lib/resolve-slug";
+import { pageMetadata, toDescription } from "@/lib/seo";
 import { Package } from "@/types";
 import { Metadata } from "next";
 
@@ -16,31 +16,17 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const key = isUuid(slug) ? "id" : "slug";
-  const { data: destination } = await supabase
-    .from("destinations")
-    .select("name, slug, description, image_url")
-    .eq(key, slug)
-    .single();
+  const destination = await findLive("destinations", slug);
+  if (!destination) return { title: "Destination not found" };
 
-  if (!destination) return { title: "Destination Not Found" };
-
-  return {
-    title: `${destination.name} | Ijoba Travels`,
+  return pageMetadata({
+    title: `${destination.name.trim()} Holidays & Travel Guide`,
     description:
-      destination.description ||
-      `Explore ${destination.name} with Ijoba Travels.`,
-    alternates: {
-      canonical: `${SITE_URL}/destinations/${destination.slug}`,
-    },
-    openGraph: {
-      title: `${destination.name} | Ijoba Travels`,
-      description:
-        destination.description ||
-        `Explore ${destination.name} with Ijoba Travels.`,
-      images: destination.image_url ? [destination.image_url] : [],
-    },
-  };
+      toDescription(destination.description) ||
+      `Explore ${destination.name.trim()} with Ijoba Travels.`,
+    path: `/destinations/${destination.slug}`,
+    image: destination.image_url,
+  });
 }
 
 export default async function Page({
@@ -49,22 +35,7 @@ export default async function Page({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const key = isUuid(slug) ? "id" : "slug";
-
-  const { data: destination } = await supabase
-    .from("destinations")
-    .select("*")
-    .eq(key, slug)
-    .single();
-
-  if (!destination) {
-    notFound();
-  }
-
-  // Old links used the database id; send them to the slug URL.
-  if (key === "id" && destination.slug) {
-    permanentRedirect(`/destinations/${destination.slug}`);
-  }
+  const destination = await resolveOrRedirect("destinations", slug);
 
   let packages: Package[] = [];
   let recommendedIds: string[] = [];

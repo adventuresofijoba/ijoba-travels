@@ -3,9 +3,8 @@ import Header from "@/components/website/_shared/header";
 import HeroSection from "@/components/website/packages-page/details-page/hero-section";
 import PackagesIncludes from "@/components/website/packages-page/details-page/packages-includes";
 import Timeline from "@/components/website/packages-page/details-page/timeline";
-import { supabase } from "@/lib/supabase";
-import { notFound, permanentRedirect } from "next/navigation";
-import { isUuid, SITE_URL } from "@/lib/utils";
+import { findLive, resolveOrRedirect } from "@/lib/resolve-slug";
+import { pageMetadata, toDescription } from "@/lib/seo";
 import React from "react";
 import { Metadata } from "next";
 
@@ -15,27 +14,17 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const key = isUuid(slug) ? "id" : "slug";
-  const { data: pkg } = await supabase
-    .from("packages")
-    .select("title, slug, description, image_urls")
-    .eq(key, slug)
-    .single();
+  const pkg = await findLive("packages", slug);
+  if (!pkg) return { title: "Package not found" };
 
-  if (!pkg) return { title: "Package Not Found" };
-
-  return {
-    title: `${pkg.title} | Ijoba Travels`,
-    description: pkg.description || `Book ${pkg.title} with Ijoba Travels.`,
-    alternates: {
-      canonical: `${SITE_URL}/packages/${pkg.slug}`,
-    },
-    openGraph: {
-      title: `${pkg.title} | Ijoba Travels`,
-      description: pkg.description || `Book ${pkg.title} with Ijoba Travels.`,
-      images: pkg.image_urls?.[0] ? [pkg.image_urls[0]] : [],
-    },
-  };
+  return pageMetadata({
+    title: pkg.title,
+    description:
+      toDescription(pkg.description) ||
+      `Book ${pkg.title} with Ijoba Travels.`,
+    path: `/packages/${pkg.slug}`,
+    image: pkg.image_urls?.[0],
+  });
 }
 
 export default async function Page({
@@ -44,23 +33,7 @@ export default async function Page({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const key = isUuid(slug) ? "id" : "slug";
-
-  const { data: pkg } = await supabase
-    .from("packages")
-    .select("*")
-    .eq(key, slug)
-    .eq("is_active", true)
-    .single();
-
-  if (!pkg) {
-    notFound();
-  }
-
-  // Old links used the database id; send them to the slug URL.
-  if (key === "id" && pkg.slug) {
-    permanentRedirect(`/packages/${pkg.slug}`);
-  }
+  const pkg = await resolveOrRedirect("packages", slug);
 
   return (
     <main>
